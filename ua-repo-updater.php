@@ -58,7 +58,8 @@ if ( ! class_exists( 'UA_Repo_Updater' ) ) {
             if(!is_object($transient)||empty($transient->checked))return $transient;
             $plugin=plugin_basename($this->file); if(!isset($transient->checked[$plugin]))return $transient;
             $release=$this->release(); if(!$release)return $transient; $v=$this->version_from_release($release);
-            if($v&&version_compare($v,$this->version,'>')){$item=$this->update_object($plugin,$release,$v);if($item)$transient->response[$plugin]=$item;}
+            $plugin_data=get_file_data($this->file,array('Version'=>'Version'),'plugin');$local_version=!empty($plugin_data['Version'])?$plugin_data['Version']:$this->version;
+            if($v&&version_compare($v,$local_version,'>')){$item=$this->update_object($plugin,$release,$v);if($item)$transient->response[$plugin]=$item;}
             return $transient;
         }
         public function plugin_info($result,$action,$args){
