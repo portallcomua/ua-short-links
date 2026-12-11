@@ -1,6 +1,7 @@
 <?php
 /**
  * Plugin Name: UA Short Links PRO
+ * Update URI: https://github.com/portallcomua/ua-short-links
  * Description: Скорочення посилань, рекламні кампанії, облік показів, переходів і рекламних балансів.
  * Version: 1.0.0
  * Author: UA Tools
@@ -971,3 +972,5 @@ register_activation_hook(__FILE__, ['UA_Short_Links_PRO', 'activate']);
 register_deactivation_hook(__FILE__, ['UA_Short_Links_PRO', 'deactivate']);
 
 new UA_Short_Links_PRO();
+require_once __DIR__ . '/ua-repo-updater.php';
+new UA_Repo_Updater( __FILE__, 'portallcomua/ua-short-links', 'ua-short-links', '1.0.0', 'ua-short-links.zip', 'UA Short Links PRO' );
