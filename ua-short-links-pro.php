@@ -123,11 +123,10 @@ final class UA_Short_Links {
     public static function deactivate() { flush_rewrite_rules(); }
 
     public function routes() {
-        // A bottom-priority catch-all only handles root-level paths WordPress did not resolve as pages/posts.
-        add_rewrite_rule('^([^/]+)/?$', 'index.php?uasl_alias=$matches[1]', 'bottom');
+        // Resolve only genuine WordPress 404s in template_redirect; existing pages, posts and REST routes stay untouched.
     }
 
-    public function query_vars($vars) { $vars[] = 'uasl_alias'; return $vars; }
+    public function query_vars($vars) { return $vars; }
 
     private function settings() {
         return wp_parse_args(get_option('uasl_settings', array()), array('timer' => 5, 'page_title' => 'Короткі посилання'));
@@ -382,15 +381,24 @@ final class UA_Short_Links {
     public function save_settings() {
         if (!current_user_can('manage_options')) wp_die('Недостатньо прав.');
         check_admin_referer('uasl_settings_save');
+        $page_title = sanitize_text_field(wp_unslash($_POST['page_title'] ?? 'Короткі посилання'));
         update_option('uasl_settings', array(
             'timer'=>max(0,min(120,absint($_POST['timer'] ?? 5))),
-            'page_title'=>sanitize_text_field(wp_unslash($_POST['page_title'] ?? 'Короткі посилання'))
+            'page_title'=>$page_title
         ));
+        $page = get_page_by_path('shotlink');
+        if ($page && $page_title) wp_update_post(array('ID'=>$page->ID,'post_title'=>$page_title));
         wp_safe_redirect(admin_url('admin.php?page=ua-short-links-settings&uasl_notice=' . rawurlencode('Налаштування збережено.'))); exit;
     }
 
     public function route() {
         $alias = get_query_var('uasl_alias');
+        if (!$alias && is_404()) {
+            $request_path = trim((string) parse_url(wp_unslash($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH), '/');
+            $home_path = trim((string) parse_url(home_url('/'), PHP_URL_PATH), '/');
+            if ($home_path !== '' && strpos($request_path, $home_path . '/') === 0) $request_path = substr($request_path, strlen($home_path) + 1);
+            if ($request_path !== '' && strpos($request_path, '/') === false && !in_array(strtolower($request_path), $this->reserved, true)) $alias = $request_path;
+        }
         if (!$alias || is_admin()) return;
         global $wpdb;
         $alias = $this->normalize_alias($alias);
