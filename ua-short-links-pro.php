@@ -28,6 +28,7 @@ final class UA_Short_Links {
         $this->links = $wpdb->prefix . 'uasl_links';
         $this->ads = $wpdb->prefix . 'uasl_advertisers';
         $this->clicks = $wpdb->prefix . 'uasl_clicks';
+        add_action('init', array($this, 'maybe_upgrade'), 1);
         add_action('init', array($this, 'routes'));
         add_filter('query_vars', array($this, 'query_vars'));
         add_action('template_redirect', array($this, 'route'));
@@ -102,6 +103,7 @@ final class UA_Short_Links {
             add_option('uasl_settings', array('timer' => 5, 'page_title' => 'Короткі посилання'));
         }
         self::create_public_page();
+        update_option('uasl_db_version', UASL_VERSION);
         flush_rewrite_rules();
     }
 
@@ -121,6 +123,12 @@ final class UA_Short_Links {
     }
 
     public static function deactivate() { flush_rewrite_rules(); }
+
+    public function maybe_upgrade() {
+        if (get_option('uasl_db_version') !== UASL_VERSION) {
+            self::activate();
+        }
+    }
 
     public function routes() {
         // Resolve only genuine WordPress 404s in template_redirect; existing pages, posts and REST routes stay untouched.
