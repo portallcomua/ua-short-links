@@ -1,4 +1,4 @@
-# UA Short Links 2.0.0
+# UA Short Links 2.0.1
 
 WordPress plugin for site-root short URLs, a registered-user short-link cabinet, click statistics and advertiser placements.
 
