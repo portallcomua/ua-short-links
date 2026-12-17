@@ -397,7 +397,7 @@ final class UA_Short_Links {
 
     public function styles() {
         wp_register_style('uasl-public', false, array(), UASL_VERSION);
-        wp_enqueue_style('uasl-public);
+        wp_enqueue_style('uasl-public');
         wp_add_inline_style('uasl-public', '.uasl-box{max-width:980px;margin:28px auto;padding:26px;background:#fff;border:1px solid #e2e6eb;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.05)}.uasl-box h2{text-align:center;margin-top:0}.uasl-form{max-width:650px;margin:20px auto;padding:20px;background:#f7f9fb;border-radius:10px}.uasl-form label{display:block;font-weight:600;margin:12px 0 5px}.uasl-form input{width:100%;padding:12px;border:1px solid #cbd2da;border-radius:7px}.uasl-btn{display:inline-block;border:0;border-radius:7px;padding:12px 22px;background:#1769aa;color:#fff!important;text-decoration:none;cursor:pointer}.uasl-delete{border:0;background:#b42318;color:#fff;padding:8px 12px;border-radius:6px;cursor:pointer}.uasl-table-wrap{overflow-x:auto}.uasl-table{width:100%;border-collapse:collapse}.uasl-table th,.uasl-table td{padding:11px;border-bottom:1px solid #e6e9ee;text-align:left;vertical-align:top}.uasl-message{padding:12px;background:#edf7ed;border-radius:7px}.uasl-admin .uasl-panel{background:#fff;border:1px solid #dcdcde;padding:18px;margin:18px 0;border-radius:8px}.uasl-admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.uasl-admin label{display:block;font-weight:600;margin-bottom:5px}.uasl-admin input,.uasl-admin select,.uasl-admin textarea{max-width:100%}.uasl-admin .regular-text{width:100%}');
     }
 }
