@@ -35,6 +35,7 @@ final class UA_Short_Links {
         add_action('admin_post_uasl_admin_create', array($this, 'admin_create'));
         add_action('admin_post_uasl_admin_delete', array($this, 'admin_delete'));
         add_action('admin_post_uasl_user_create', array($this, 'user_create'));
+        add_action('admin_post_nopriv_uasl_register', array($this, 'register_user'));
         add_action('admin_post_uasl_user_delete', array($this, 'user_delete'));
         add_action('admin_post_uasl_ad_save', array($this, 'save_advertiser'));
         add_action('admin_post_uasl_ad_delete', array($this, 'delete_advertiser'));
@@ -226,8 +227,12 @@ final class UA_Short_Links {
 
     public function account_shortcode() {
         if (!is_user_logged_in()) {
-            $url = wp_login_url(get_permalink());
-            return '<div class="uasl-box"><h2>Короткі посилання</h2><p>Щоб створювати посилання та керувати ними, увійдіть або зареєструйтеся.</p><a class="uasl-btn" href="' . esc_url($url) . '">Увійти / Зареєструватися</a></div>';
+            $url = wp_login_url(home_url('/shotlink/'));
+            ob_start();
+            echo '<div class="uasl-box"><h2>Короткі посилання</h2><p>Створення коротких посилань доступне після реєстрації та входу в кабінет.</p><p><a class="uasl-btn" href="' . esc_url($url) . '">Увійти</a></p><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="uasl-form"><input type="hidden" name="action" value="uasl_register">';
+            wp_nonce_field('uasl_register');
+            echo '<h3>Створити обліковий запис</h3><label>Ім’я користувача</label><input name="username" autocomplete="username" required><label>Email</label><input type="email" name="email" autocomplete="email" required><label>Пароль</label><input type="password" name="password" autocomplete="new-password" minlength="10" required><button class="uasl-btn" type="submit">Зареєструватися</button></form></div>';
+            return ob_get_clean();
         }
         global $wpdb;
         $user_id = get_current_user_id();
@@ -248,6 +253,23 @@ final class UA_Short_Links {
         else echo '<tr><td colspan="4">Ви ще не створили жодного посилання.</td></tr>';
         echo '</tbody></table></div></div>';
         return ob_get_clean();
+    }
+
+    public function register_user() {
+        check_admin_referer('uasl_register');
+        $username = sanitize_user(wp_unslash($_POST['username'] ?? ''), true);
+        $email = sanitize_email(wp_unslash($_POST['email'] ?? ''));
+        $password = (string) wp_unslash($_POST['password'] ?? '');
+        if (!$username || !validate_username($username) || !is_email($email) || strlen($password) < 10 || username_exists($username) || email_exists($email)) {
+            wp_safe_redirect(add_query_arg('uasl_msg', rawurlencode('Перевірте ім’я користувача, email і пароль (не менше 10 символів). Якщо акаунт уже існує — увійдіть.'), home_url('/shotlink/'))); exit;
+        }
+        $user_id = wp_insert_user(array('user_login'=>$username,'user_email'=>$email,'user_pass'=>$password,'role'=>'subscriber'));
+        if (is_wp_error($user_id)) {
+            wp_safe_redirect(add_query_arg('uasl_msg', rawurlencode($user_id->get_error_message()), home_url('/shotlink/'))); exit;
+        }
+        wp_set_current_user($user_id);
+        wp_set_auth_cookie($user_id, true);
+        wp_safe_redirect(home_url('/shotlink/')); exit;
     }
 
     public function user_create() {
