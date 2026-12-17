@@ -229,7 +229,9 @@ final class UA_Short_Links {
         if (!is_user_logged_in()) {
             $url = wp_login_url(home_url('/shotlink/'));
             ob_start();
-            echo '<div class="uasl-box"><h2>Короткі посилання</h2><p>Створення коротких посилань доступне після реєстрації та входу в кабінет.</p><p><a class="uasl-btn" href="' . esc_url($url) . '">Увійти</a></p><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="uasl-form"><input type="hidden" name="action" value="uasl_register">';
+            echo '<div class="uasl-box"><h2>Короткі посилання</h2>';
+            if (!empty($_GET['uasl_msg'])) echo '<p class="uasl-message">' . esc_html(sanitize_text_field(wp_unslash($_GET['uasl_msg']))) . '</p>';
+            echo '<p>Створення коротких посилань доступне після реєстрації та входу в кабінет.</p><p><a class="uasl-btn" href="' . esc_url($url) . '">Увійти</a></p><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="uasl-form"><input type="hidden" name="action" value="uasl_register">';
             wp_nonce_field('uasl_register');
             echo '<h3>Створити обліковий запис</h3><label>Ім’я користувача</label><input name="username" autocomplete="username" required><label>Email</label><input type="email" name="email" autocomplete="email" required><label>Пароль</label><input type="password" name="password" autocomplete="new-password" minlength="10" required><button class="uasl-btn" type="submit">Зареєструватися</button></form></div>';
             return ob_get_clean();
@@ -302,10 +304,32 @@ final class UA_Short_Links {
             $types = array('cash'=>'Готівка','card'=>'На карту','freemius'=>'Freemius');
             echo '<tr><td><strong>' . esc_html($ad->advertiser_name) . '</strong><br>' . esc_html($ad->contact_name) . '<br>' . esc_html($ad->email) . '<br>' . esc_html($ad->phone) . '</td><td>' . esc_html($ad->starts_at) . '<br>— ' . esc_html($ad->ends_at) . '</td><td>' . esc_html(number_format((float)$ad->amount, 2, ',', ' ')) . ' грн</td><td>' . esc_html($types[$ad->payment_type] ?? $ad->payment_type) . '<br>' . esc_html($ad->paid_at ?: 'Не вказано') . '</td><td>';
             if ($ad->freemius_url) echo '<a href="' . esc_url($ad->freemius_url) . '" target="_blank" rel="noopener">Посилання оплати</a><br><button type="button" class="button uasl-copy" data-copy="' . esc_attr($ad->freemius_url) . '">Копіювати</button>';
-            echo '</td><td>' . (int)$ad->impressions . '</td><td>' . esc_html($ad->status) . '</td><td><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" onsubmit="return confirm(\'Видалити рекламодавця?\')"><input type="hidden" name="action" value="uasl_ad_delete"><input type="hidden" name="id" value="' . (int)$ad->id . '">';
+            echo '</td><td>' . (int)$ad->impressions . '</td><td>' . esc_html($ad->status) . '</td><td><a class="button" href="' . esc_url(add_query_arg('edit_ad',(int)$ad->id,admin_url('admin.php?page=ua-short-links-ads'))) . '">Редагувати</a> <form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" onsubmit="return confirm(\'Видалити рекламодавця?\')"><input type="hidden" name="action" value="uasl_ad_delete"><input type="hidden" name="id" value="' . (int)$ad->id . '">';
             wp_nonce_field('uasl_ad_delete_' . (int)$ad->id); echo '<button class="button-link-delete">Видалити</button></form></td></tr>';
         } else echo '<tr><td colspan="8">Рекламодавців поки немає.</td></tr>';
-        echo '</tbody></table><script>document.querySelectorAll(".uasl-copy").forEach(function(b){b.addEventListener("click",function(){navigator.clipboard.writeText(b.dataset.copy);b.textContent="Скопійовано";});});</script></div>';
+        echo '</tbody></table>';
+        if (!empty($_GET['edit_ad'])) {
+            $edit_ad = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->ads} WHERE id=%d", absint($_GET['edit_ad'])));
+            if ($edit_ad) {
+                echo '<section class="uasl-panel"><h2>Редагувати рекламодавця: ' . esc_html($edit_ad->advertiser_name) . '</h2><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="uasl_ad_save"><input type="hidden" name="id" value="' . (int)$edit_ad->id . '">';
+                wp_nonce_field('uasl_ad_save');
+                $fields = array(
+                    'advertiser_name'=>array('Назва рекламодавця','text'), 'contact_name'=>array('Контактна особа','text'),
+                    'email'=>array('Email','email'), 'phone'=>array('Телефон','text'), 'ad_title'=>array('Заголовок реклами','text'),
+                    'landing_url'=>array('URL рекламодавця','url'), 'starts_at'=>array('Початок (дата й час)','datetime-local'),
+                    'ends_at'=>array('Завершення (дата й час)','datetime-local'), 'amount'=>array('Сума, грн','number'),
+                    'paid_at'=>array('Дата оплати','date'), 'freemius_url'=>array('Посилання Freemius','url')
+                );
+                echo '<div class="uasl-admin-grid">';
+                foreach ($fields as $key=>$meta) {
+                    $value = (string)$edit_ad->$key;
+                    if ($meta[1] === 'datetime-local') $value = substr(str_replace(' ','T',$value),0,16);
+                    echo '<p><label>' . esc_html($meta[0]) . '</label><input class="regular-text" type="' . esc_attr($meta[1]) . '" name="' . esc_attr($key) . '" value="' . esc_attr($value) . '"' . ($key === 'amount' ? ' step="0.01" min="0"' : '') . ' required></p>';
+                }
+                echo '<p><label>Тип оплати</label><select name="payment_type"><option value="cash" ' . selected($edit_ad->payment_type,'cash',false) . '>Готівка</option><option value="card" ' . selected($edit_ad->payment_type,'card',false) . '>На карту</option><option value="freemius" ' . selected($edit_ad->payment_type,'freemius',false) . '>Freemius</option></select></p><p><label>Статус</label><select name="status"><option value="active" ' . selected($edit_ad->status,'active',false) . '>Активний</option><option value="paused" ' . selected($edit_ad->status,'paused',false) . '>Призупинений</option></select></p></div><p><label>Текст реклами</label><textarea class="large-text" rows="4" name="ad_text">' . esc_textarea($edit_ad->ad_text) . '</textarea></p><p><button class="button button-primary">Зберегти зміни</button> <a class="button" href="' . esc_url(admin_url('admin.php?page=ua-short-links-ads')) . '">Скасувати</a></p></form></section>';
+            }
+        }
+        echo '<script>document.querySelectorAll(".uasl-copy").forEach(function(b){b.addEventListener("click",function(){navigator.clipboard.writeText(b.dataset.copy);b.textContent="Скопійовано";});});</script></div>';
     }
 
     public function save_advertiser() {
@@ -323,15 +347,18 @@ final class UA_Short_Links {
         if (!in_array($type, array('cash','card','freemius'), true)) $type = 'cash';
         $status = sanitize_key($_POST['status'] ?? 'active');
         if (!in_array($status, array('active','paused'), true)) $status = 'paused';
-        $wpdb->insert($this->ads, array(
+        $data = array(
             'advertiser_name'=>$name, 'contact_name'=>sanitize_text_field(wp_unslash($_POST['contact_name'] ?? '')),
             'email'=>sanitize_email(wp_unslash($_POST['email'] ?? '')), 'phone'=>sanitize_text_field(wp_unslash($_POST['phone'] ?? '')),
             'ad_title'=>sanitize_text_field(wp_unslash($_POST['ad_title'] ?? '')), 'ad_text'=>sanitize_textarea_field(wp_unslash($_POST['ad_text'] ?? '')),
             'landing_url'=>$landing, 'starts_at'=>str_replace('T',' ',$start) . ':00', 'ends_at'=>str_replace('T',' ',$end) . ':00',
             'amount'=>max(0,(float)($_POST['amount'] ?? 0)), 'paid_at'=>sanitize_text_field(wp_unslash($_POST['paid_at'] ?? '')) ?: null,
             'payment_type'=>$type, 'freemius_url'=>$this->valid_url(wp_unslash($_POST['freemius_url'] ?? '')),
-            'status'=>$status, 'created_at'=>current_time('mysql')
-        ));
+            'status'=>$status
+        );
+        $edit_id = absint($_POST['id'] ?? 0);
+        if ($edit_id) $wpdb->update($this->ads, $data, array('id'=>$edit_id));
+        else { $data['created_at'] = current_time('mysql'); $wpdb->insert($this->ads, $data); }
         wp_safe_redirect(admin_url('admin.php?page=ua-short-links-ads&uasl_notice=' . rawurlencode('Дані рекламодавця збережено.'))); exit;
     }
 
