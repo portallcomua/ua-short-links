@@ -3,7 +3,7 @@
  * Plugin Name: UA Short Links
  * Update URI: https://github.com/portallcomua/ua-short-links
  * Description: Короткі посилання сайту, особисті кабінети, статистика та рекламні кампанії.
- * Version: 2.0.0
+ * Version: 2.0.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: UAServer
@@ -13,7 +13,7 @@
  */
 if (!defined('ABSPATH')) exit;
 
-define('UASL_VERSION', '2.0.0');
+define('UASL_VERSION', '2.0.1');
 define('UASL_FILE', __FILE__);
 define('UASL_SLUG', 'ua-short-links');
 
@@ -31,7 +31,7 @@ final class UA_Short_Links {
         add_action('init', array($this, 'maybe_upgrade'), 1);
         add_action('init', array($this, 'routes'));
         add_filter('query_vars', array($this, 'query_vars'));
-        add_action('template_redirect', array($this, 'route'));
+        add_action('template_redirect', array($this, 'route'), 0);
         add_action('admin_menu', array($this, 'admin_menu'));
         add_action('admin_post_uasl_admin_create', array($this, 'admin_create'));
         add_action('admin_post_uasl_admin_delete', array($this, 'admin_delete'));
@@ -216,7 +216,7 @@ final class UA_Short_Links {
         check_admin_referer('uasl_admin_create');
         $result = $this->create_link_record(wp_unslash($_POST['target_url'] ?? ''), wp_unslash($_POST['alias'] ?? ''), 0, 'admin');
         $message = is_wp_error($result) ? $result->get_error_message() : 'Коротке посилання створено: ' . $this->short_url($this->get_alias($result));
-        wp_safe_redirect(add_query_arg('uasl_notice', rawurlencode($message), admin_url('admin.php?page=ua-short-links'))); exit;
+        wp_safe_redirect(add_query_arg('uasl_notice', $message, admin_url('admin.php?page=ua-short-links'))); exit;
     }
 
     private function get_alias($id) {
@@ -229,7 +229,7 @@ final class UA_Short_Links {
         $id = absint($_POST['id'] ?? 0); check_admin_referer('uasl_admin_delete_' . $id);
         global $wpdb; $wpdb->delete($this->links, array('id' => $id), array('%d'));
         $wpdb->delete($this->clicks, array('link_id' => $id), array('%d'));
-        wp_safe_redirect(admin_url('admin.php?page=ua-short-links&uasl_notice=' . rawurlencode('Посилання видалено.'))); exit;
+        wp_safe_redirect(admin_url('admin.php?page=ua-short-links&uasl_notice=' . 'Посилання видалено.')); exit;
     }
 
     public function account_shortcode() {
@@ -366,14 +366,14 @@ final class UA_Short_Links {
         $edit_id = absint($_POST['id'] ?? 0);
         if ($edit_id) $wpdb->update($this->ads, $data, array('id'=>$edit_id));
         else { $data['created_at'] = current_time('mysql'); $wpdb->insert($this->ads, $data); }
-        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-ads&uasl_notice=' . rawurlencode('Дані рекламодавця збережено.'))); exit;
+        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-ads&uasl_notice=' . 'Дані рекламодавця збережено.')); exit;
     }
 
     public function delete_advertiser() {
         if (!current_user_can('manage_options')) wp_die('Недостатньо прав.');
         $id = absint($_POST['id'] ?? 0); check_admin_referer('uasl_ad_delete_' . $id);
         global $wpdb; $wpdb->delete($this->ads, array('id'=>$id), array('%d'));
-        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-ads&uasl_notice=' . rawurlencode('Рекламодавця видалено.'))); exit;
+        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-ads&uasl_notice=' . 'Рекламодавця видалено.')); exit;
     }
 
     public function settings_page() {
@@ -396,7 +396,7 @@ final class UA_Short_Links {
         ));
         $page = get_page_by_path('shotlink');
         if ($page && $page_title) wp_update_post(array('ID'=>$page->ID,'post_title'=>$page_title));
-        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-settings&uasl_notice=' . rawurlencode('Налаштування збережено.'))); exit;
+        wp_safe_redirect(admin_url('admin.php?page=ua-short-links-settings&uasl_notice=' . 'Налаштування збережено.')); exit;
     }
 
     public function route() {
